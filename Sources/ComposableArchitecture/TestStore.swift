@@ -2227,84 +2227,6 @@ extension TestStore {
   }
 }
 
-@available(iOS 16, macOS 13, tvOS 16, watchOS 9, *)
-extension TestStore {
-  func _bindings<ViewAction: BindableAction>(
-    action toViewAction: AnyCasePath<Action, ViewAction>
-  ) -> BindingViewStore<State> where State == ViewAction.State {
-    BindingViewStore(
-      store: Store(initialState: self.state) {
-        BindingReducer(action: toViewAction.extract(from:))
-      }
-      ._scope(state: { $0 }, action: toViewAction.embed)
-    )
-  }
-
-  /// Returns a binding view store for this store.
-  ///
-  /// Useful for testing view state of a store.
-  ///
-  /// ```swift
-  /// let store = TestStore(LoginFeature.State()) {
-  ///   Login.Feature()
-  /// }
-  /// await store.send(.view(.set(\.$email, "blob@pointfree.co"))) {
-  ///   $0.email = "blob@pointfree.co"
-  /// }
-  /// XCTAssertTrue(
-  ///   LoginView.ViewState(store.bindings(action: \.view))
-  ///     .isLoginButtonDisabled
-  /// )
-  ///
-  /// await store.send(.view(.set(\.$password, "whats-the-point?"))) {
-  ///   $0.password = "blob@pointfree.co"
-  ///   $0.isFormValid = true
-  /// }
-  /// XCTAssertFalse(
-  ///   LoginView.ViewState(store.bindings(action: \.view))
-  ///     .isLoginButtonDisabled
-  /// )
-  /// ```
-  ///
-  /// - Parameter toViewAction: A case path from action to a bindable view action.
-  /// - Returns: A binding view store.
-  public func bindings<ViewAction: BindableAction>(
-    action toViewAction: CaseKeyPath<Action, ViewAction>
-  ) -> BindingViewStore<State> where State == ViewAction.State, Action: CasePathable {
-    self._bindings(
-      action: AnyCasePath(toViewAction)
-    )
-  }
-}
-
-@available(iOS 16, macOS 13, tvOS 16, watchOS 9, *)
-extension TestStore where Action: BindableAction, State == Action.State {
-  /// Returns a binding view store for this store.
-  ///
-  /// Useful for testing view state of a store.
-  ///
-  /// ```swift
-  /// let store = TestStore(LoginFeature.State()) {
-  ///   Login.Feature()
-  /// }
-  /// await store.send(.set(\.$email, "blob@pointfree.co")) {
-  ///   $0.email = "blob@pointfree.co"
-  /// }
-  /// XCTAssertTrue(LoginView.ViewState(store.bindings).isLoginButtonDisabled)
-  ///
-  /// await store.send(.set(\.$password, "whats-the-point?")) {
-  ///   $0.password = "blob@pointfree.co"
-  ///   $0.isFormValid = true
-  /// }
-  /// XCTAssertFalse(LoginView.ViewState(store.bindings).isLoginButtonDisabled)
-  /// ```
-  ///
-  /// - Returns: A binding view store.
-  public var bindings: BindingViewStore<State> {
-    self._bindings(action: AnyCasePath())
-  }
-}
-
 /// The type returned from ``TestStore/send(_:assert:fileID:file:line:column:)-8f2pl`` that represents the
 /// lifecycle of the effect started from sending an action.
 ///
@@ -2451,7 +2373,7 @@ class TestReducer<State: Equatable, Action>: Reducer {
     self.state = initialState
   }
 
-  func reduce(into state: inout State, action: TestAction) -> Effect<TestAction> {
+  func _reduce(into state: inout State, action: TestAction) -> _Effect<TestAction> {
     var dependencies = self.dependencies
     let dismiss = dependencies.dismiss.dismiss
     dependencies.dismiss = DismissEffect { [weak store] in
@@ -2463,14 +2385,14 @@ class TestReducer<State: Equatable, Action>: Reducer {
     }
     let reducer = self.base.dependency(\.self, dependencies)
 
-    let effects: Effect<Action>
+    let effects: _Effect<Action>
     switch action.origin {
     case .send(let action):
-      effects = reducer.reduce(into: &state, action: action)
+      effects = reducer._reduce(into: &state, action: action)
       self.state = state
 
     case .receive(let action):
-      effects = reducer.reduce(into: &state, action: action)
+      effects = reducer._reduce(into: &state, action: action)
       self.receivedActions.append((action, state))
     }
 

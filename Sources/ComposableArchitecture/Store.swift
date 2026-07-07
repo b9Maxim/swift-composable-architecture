@@ -152,27 +152,6 @@ public final class Store<State, Action>: _Store {
     }
   }
 
-  /// Calls the given closure with a snapshot of the current state of the store.
-  ///
-  /// A lightweight way of accessing store state when state is not observable and ``state-1qxwl`` is
-  /// unavailable.
-  ///
-  /// - Parameter body: A closure that takes the current state of the store as its sole argument. If
-  ///   the closure has a return value, that value is also used as the return value of the
-  ///   `withState` method. The state argument reflects the current state of the store only for the
-  ///   duration of the closure's execution, and is only observable over time, _e.g._ by SwiftUI, if
-  ///   it conforms to ``ObservableState``.
-  /// - Returns: The return value, if any, of the `body` closure.
-  public func withState<R>(_ body: (_ state: State) -> R) -> R {
-    #if DEBUG
-      _PerceptionLocals.$skipPerceptionChecking.withValue(true) {
-        body(self.currentState)
-      }
-    #else
-      body(self.currentState)
-    #endif
-  }
-
   /// Sends an action to the store.
   ///
   /// This method returns a ``StoreTask``, which represents the lifecycle of the effect started from
@@ -307,7 +286,7 @@ public final class Store<State, Action>: _Store {
   @_spi(Internals)
   @_disfavoredOverload
   public func send(_ action: Action) -> Task<Void, Never>? {
-    core.send(action)
+    core.send(action, origin: .store)
   }
 
   private init(core: some Core<State, Action>, scopeID: AnyHashable?, parent: (any _Store)?) {
@@ -358,6 +337,9 @@ public final class Store<State, Action>: _Store {
   /// store.publisher.alert
   ///   .sink { ... }
   /// ```
+  #if ComposableArchitecture2Deprecations
+    @available(*, deprecated, message: "Use observation ('Observations', 'observe') instead")
+  #endif
   public var publisher: StorePublisher<State> {
     StorePublisher(
       store: self,
@@ -402,6 +384,9 @@ extension Store: ObservableObject {}
 public typealias StoreOf<R: Reducer> = Store<R.State, R.Action>
 
 /// A publisher of store state.
+#if ComposableArchitecture2Deprecations
+  @available(*, deprecated, message: "Use observation ('Observations', 'observe') instead")
+#endif
 @dynamicMemberLookup
 public struct StorePublisher<State>: Publisher {
   public typealias Output = State

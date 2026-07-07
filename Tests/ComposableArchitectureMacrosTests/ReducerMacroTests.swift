@@ -174,14 +174,6 @@
           func reduce(into state: inout State, action: Action) -> EffectOf<Self> {
             .none
           }
-          var body: some ReducerOf<Self> {
-            Reduce(reduce)
-            Reduce(reduce(into:action:))
-            Reduce(self.reduce)
-            Reduce(self.reduce(into:action:))
-            Reduce(AnotherReducer().reduce)
-            Reduce(AnotherReducer().reduce(into:action:))
-          }
         }
         """
       } diagnostics: {
@@ -194,17 +186,44 @@
           }
           func reduce(into state: inout State, action: Action) -> EffectOf<Self> {
                ┬─────
-               ╰─ 🛑 A 'reduce' method should not be defined in a reducer with a 'body'; it takes precedence and 'body' will never be invoked
+               ╰─ ⚠️ 'reduce(into:action:)' is deprecated: Reducers should be defined using the 'body' property and a 'Reduce'.
+                  ✏️ Use 'body' instead
             .none
           }
-          var body: some ReducerOf<Self> {
-            Reduce(reduce)
-            Reduce(reduce(into:action:))
-            Reduce(self.reduce)
-            Reduce(self.reduce(into:action:))
-            Reduce(AnotherReducer().reduce)
-            Reduce(AnotherReducer().reduce(into:action:))
+        }
+        """
+      } fixes: {
+        """
+        @Reducer
+        struct Feature {
+          struct State {
           }
+          enum Action {
+          }
+          var body: some Reducer<State, Action> {
+        Reduce { state, action in
+        .none
+        }
+        }
+        }
+        """
+      } expansion: {
+        """
+        struct Feature {
+          struct State {
+          }
+          @CasePathable
+          enum Action {
+          }
+          @ComposableArchitecture.ReducerBuilder<State, Action>
+          var body: some Reducer<State, Action> {
+        Reduce { state, action in
+        .none
+        }
+        }
+        }
+
+        extension Feature: ComposableArchitecture.Reducer {
         }
         """
       }
@@ -238,8 +257,15 @@
                 ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
             }
 
-            enum CaseScope {
+            @dynamicMemberLookup
+            enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
 
+                struct AllCasePaths {
+
+                }
+                static var allCasePaths: AllCasePaths {
+                    AllCasePaths()
+                }
             }
 
             @preconcurrency @MainActor
@@ -304,23 +330,76 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.Scope<Self.State, Self.Action, Activity>, ComposableArchitecture.Scope<Self.State, Self.Action, Timeline>>, ComposableArchitecture.Scope<Self.State, Self.Action, Tweet>> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.activity, action: \Self.Action.Cases.activity) {
-              Activity()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
-              Timeline()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.tweet, action: \Self.Action.Cases.tweet) {
-              Tweet()
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.activity, action: \Self.Action.Cases.activity) {
+                Activity()
+              }
+              .ifCaseLet(\Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
+                Timeline()
+              }
+              .ifCaseLet(\Self.State.Cases.tweet, action: \Self.Action.Cases.tweet) {
+                Tweet()
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case activity(ComposableArchitecture.StoreOf<Activity>)
             case timeline(ComposableArchitecture.StoreOf<Timeline>)
             case tweet(ComposableArchitecture.StoreOf<Tweet>)
             case alert(AlertState<Alert>)
+            struct AllCasePaths {
+              var activity: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Activity>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.activity,
+                  extract: {
+                    guard case let .activity(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var timeline: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Timeline>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.timeline,
+                  extract: {
+                    guard case let .timeline(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var tweet: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Tweet>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.tweet,
+                  extract: {
+                    guard case let .tweet(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var alert: CasePaths.AnyCasePath<CaseScope, AlertState<Alert>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.alert,
+                  extract: {
+                    guard case let .alert(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -375,18 +454,49 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.Scope<Self.State, Self.Action, Timeline>, ComposableArchitecture.Scope<Self.State, Self.Action, Meeting>> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
-              Timeline()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.meeting, action: \Self.Action.Cases.meeting) {
-              Meeting(context: .sheet)
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
+                Timeline()
+              }
+              .ifCaseLet(\Self.State.Cases.meeting, action: \Self.Action.Cases.meeting) {
+                Meeting(context: .sheet)
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case timeline(ComposableArchitecture.StoreOf<Timeline>)
             case meeting(ComposableArchitecture.StoreOf<Meeting>)
+            struct AllCasePaths {
+              var timeline: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Timeline>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.timeline,
+                  extract: {
+                    guard case let .timeline(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var meeting: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Meeting>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.meeting,
+                  extract: {
+                    guard case let .meeting(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -435,8 +545,15 @@
                 ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
             }
 
-            enum CaseScope {
+            @dynamicMemberLookup
+            enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
 
+                struct AllCasePaths {
+
+                }
+                static var allCasePaths: AllCasePaths {
+                    AllCasePaths()
+                }
             }
 
             @preconcurrency @MainActor
@@ -486,8 +603,18 @@
                 ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
             }
 
-            package enum CaseScope {
+            @dynamicMemberLookup
 
+            package enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
+
+
+                package struct AllCasePaths {
+
+                }
+
+                package static var allCasePaths: AllCasePaths {
+                    AllCasePaths()
+                }
             }
 
             @preconcurrency @MainActor
@@ -538,8 +665,18 @@
                 ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
             }
 
-            public enum CaseScope {
+            @dynamicMemberLookup
 
+            public enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
+
+
+                public struct AllCasePaths {
+
+                }
+
+                public static var allCasePaths: AllCasePaths {
+                    AllCasePaths()
+                }
             }
 
             @preconcurrency @MainActor
@@ -589,8 +726,25 @@
             ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case alert(AlertState<Never>)
+            struct AllCasePaths {
+              var alert: CasePaths.AnyCasePath<CaseScope, AlertState<Never>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.alert,
+                  extract: {
+                    guard case let .alert(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -639,18 +793,49 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.Scope<Self.State, Self.Action, Activity>, ComposableArchitecture.Scope<Self.State, Self.Action, Timeline>> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.activity, action: \Self.Action.Cases.activity) {
-              Activity()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
-              Timeline()
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.activity, action: \Self.Action.Cases.activity) {
+                Activity()
+              }
+              .ifCaseLet(\Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
+                Timeline()
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case activity(ComposableArchitecture.StoreOf<Activity>)
             case timeline(ComposableArchitecture.StoreOf<Timeline>)
+            struct AllCasePaths {
+              var activity: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Activity>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.activity,
+                  extract: {
+                    guard case let .activity(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var timeline: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Timeline>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.timeline,
+                  extract: {
+                    guard case let .timeline(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -703,15 +888,46 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.Scope<Self.State, Self.Action, Timeline> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
-              Timeline()
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.timeline, action: \Self.Action.Cases.timeline) {
+                Timeline()
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case timeline(ComposableArchitecture.StoreOf<Timeline>)
             case meeting(Meeting)
+            struct AllCasePaths {
+              var timeline: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Timeline>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.timeline,
+                  extract: {
+                    guard case let .timeline(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var meeting: CasePaths.AnyCasePath<CaseScope, Meeting> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.meeting,
+                  extract: {
+                    guard case let .meeting(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -773,10 +989,39 @@
             ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case alert(AlertState<Alert>)
             case dialog(ConfirmationDialogState<Dialog>)
             case meeting(Meeting, syncUp: SyncUp)
+            struct AllCasePaths {
+              var alert: CasePaths.AnyCasePath<CaseScope, AlertState<Alert>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.alert,
+                  extract: {
+                    guard case let .alert(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var dialog: CasePaths.AnyCasePath<CaseScope, ConfirmationDialogState<Dialog>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.dialog,
+                  extract: {
+                    guard case let .dialog(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -833,22 +1078,64 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>._Sequence<ComposableArchitecture.Scope<Self.State, Self.Action, Counter>, ComposableArchitecture.Scope<Self.State, Self.Action, Counter>>, ComposableArchitecture.Scope<Self.State, Self.Action, Counter>> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.drillDown, action: \Self.Action.Cases.drillDown) {
-              Counter()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.popover, action: \Self.Action.Cases.popover) {
-              Counter()
-            }
-            ComposableArchitecture.Scope(state: \Self.State.Cases.sheet, action: \Self.Action.Cases.sheet) {
-              Counter()
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.drillDown, action: \Self.Action.Cases.drillDown) {
+                Counter()
+              }
+              .ifCaseLet(\Self.State.Cases.popover, action: \Self.Action.Cases.popover) {
+                Counter()
+              }
+              .ifCaseLet(\Self.State.Cases.sheet, action: \Self.Action.Cases.sheet) {
+                Counter()
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case drillDown(ComposableArchitecture.StoreOf<Counter>)
             case popover(ComposableArchitecture.StoreOf<Counter>)
             case sheet(ComposableArchitecture.StoreOf<Counter>)
+            struct AllCasePaths {
+              var drillDown: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Counter>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.drillDown,
+                  extract: {
+                    guard case let .drillDown(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var popover: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Counter>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.popover,
+                  extract: {
+                    guard case let .popover(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var sheet: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Counter>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.sheet,
+                  extract: {
+                    guard case let .sheet(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -897,14 +1184,34 @@
           }
 
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
-          static var body: ComposableArchitecture.Scope<Self.State, Self.Action, Nested.Feature> {
-            ComposableArchitecture.Scope(state: \Self.State.Cases.feature, action: \Self.Action.Cases.feature) {
-              Nested.Feature()
-            }
+          static var body: Reduce<Self.State, Self.Action> {
+            ComposableArchitecture.Reduce(
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.feature, action: \Self.Action.Cases.feature) {
+                Nested.Feature()
+              }
+            )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case feature(ComposableArchitecture.StoreOf<Nested.Feature>)
+            struct AllCasePaths {
+              var feature: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<Nested.Feature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.feature,
+                  extract: {
+                    guard case let .feature(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor
@@ -1040,30 +1347,6 @@
         struct Feature {
           @ComposableArchitecture.ReducerBuilder<Base.State, Base.Action>
           var body: some ReducerOf<Base> { EmptyReducer() }
-        }
-
-        extension Feature: ComposableArchitecture.Reducer {
-        }
-        """
-      }
-    }
-
-    func testFilledRequirements_ReduceMethod() {
-      assertMacro {
-        """
-        @Reducer
-        struct Feature {
-          func reduce(into state: inout Base.State, action: Base.Action) -> EffectOf<Base> {
-            .none
-          }
-        }
-        """
-      } expansion: {
-        """
-        struct Feature {
-          func reduce(into state: inout Base.State, action: Base.Action) -> EffectOf<Base> {
-            .none
-          }
         }
 
         extension Feature: ComposableArchitecture.Reducer {
@@ -1219,38 +1502,38 @@
           @ComposableArchitecture.ReducerBuilder<Self.State, Self.Action>
           static var body: Reduce<Self.State, Self.Action> {
             ComposableArchitecture.Reduce(
-              ComposableArchitecture.CombineReducers {
-                ComposableArchitecture.Scope(state: \Self.State.Cases.child, action: \Self.Action.Cases.child) {
-                  ChildFeature()
-                }
-                #if os(macOS)
-                ComposableArchitecture.Scope(state: \Self.State.Cases.mac, action: \Self.Action.Cases.mac) {
-                  MacFeature()
-                }
-                #elseif os(iOS)
-                ComposableArchitecture.Scope(state: \Self.State.Cases.phone, action: \Self.Action.Cases.phone) {
-                  PhoneFeature()
-                }
-                #else
-                ComposableArchitecture.Scope(state: \Self.State.Cases.other, action: \Self.Action.Cases.other) {
-                  OtherFeature()
-                }
-                #endif
-
-                #if DEBUG
-                #if INNER
-                ComposableArchitecture.Scope(state: \Self.State.Cases.inner, action: \Self.Action.Cases.inner) {
-                  InnerFeature()
-                }
-                #endif
-
-                #endif
-
+              ComposableArchitecture.EmptyReducer<Self.State, Self.Action>()
+              .ifCaseLet(\Self.State.Cases.child, action: \Self.Action.Cases.child) {
+                ChildFeature()
               }
+              #if os(macOS)
+              .ifCaseLet(\Self.State.Cases.mac, action: \Self.Action.Cases.mac) {
+                MacFeature()
+              }
+              #elseif os(iOS)
+              .ifCaseLet(\Self.State.Cases.phone, action: \Self.Action.Cases.phone) {
+                PhoneFeature()
+              }
+              #else
+              .ifCaseLet(\Self.State.Cases.other, action: \Self.Action.Cases.other) {
+                OtherFeature()
+              }
+              #endif
+
+              #if DEBUG
+              #if INNER
+              .ifCaseLet(\Self.State.Cases.inner, action: \Self.Action.Cases.inner) {
+                InnerFeature()
+              }
+              #endif
+
+              #endif
+
             )
           }
 
-          enum CaseScope {
+          @dynamicMemberLookup
+          enum CaseScope: ComposableArchitecture._CaseScopeProtocol, CasePaths.CasePathable {
             case child(ComposableArchitecture.StoreOf<ChildFeature>)
             #if os(macOS)
             case mac(ComposableArchitecture.StoreOf<MacFeature>)
@@ -1269,6 +1552,111 @@
             #endif
             #endif
 
+            struct AllCasePaths {
+              var child: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<ChildFeature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.child,
+                  extract: {
+                    guard case let .child(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              #if os(macOS)
+              var mac: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<MacFeature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.mac,
+                  extract: {
+                    guard case let .mac(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var macAlert: CasePaths.AnyCasePath<CaseScope, AlertState<MacAlert>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.macAlert,
+                  extract: {
+                    guard case let .macAlert(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              #elseif os(iOS)
+              var phone: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<PhoneFeature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.phone,
+                  extract: {
+                    guard case let .phone(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              #else
+              var other: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<OtherFeature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.other,
+                  extract: {
+                    guard case let .other(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var another: CasePaths.AnyCasePath<CaseScope, Void> {
+                CasePaths.AnyCasePath(
+                  embed: {
+                    CaseScope.another
+                  },
+                  extract: {
+                    guard case .another = $0 else {
+                      return nil
+                    };
+                    return ()
+                  }
+                )
+              }
+              #endif
+
+              #if DEBUG
+              #if INNER
+              var inner: CasePaths.AnyCasePath<CaseScope, ComposableArchitecture.StoreOf<InnerFeature>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.inner,
+                  extract: {
+                    guard case let .inner(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              var innerDialog: CasePaths.AnyCasePath<CaseScope, ConfirmationDialogState<InnerDialog>> {
+                CasePaths.AnyCasePath(
+                  embed: CaseScope.innerDialog,
+                  extract: {
+                    guard case let .innerDialog(v0) = $0 else {
+                      return nil
+                    };
+                    return v0
+                  }
+                )
+              }
+              #endif
+              #endif
+
+            }
+            static var allCasePaths: AllCasePaths {
+              AllCasePaths()
+            }
           }
 
           @preconcurrency @MainActor

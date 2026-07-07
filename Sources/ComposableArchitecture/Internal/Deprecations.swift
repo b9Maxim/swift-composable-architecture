@@ -10,6 +10,506 @@
   import UIKit
 #endif
 
+// NB: Deprecated with 1.25.0:
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+@dynamicMemberLookup
+@propertyWrapper
+public struct BindingViewState<Value> {
+  let binding: Binding<Value>
+  let initialValue: Value
+
+  init(binding: Binding<Value>) {
+    self.binding = binding
+    self.initialValue = binding.wrappedValue
+  }
+
+  public var wrappedValue: Value {
+    get { self.binding.wrappedValue }
+    set { self.binding.wrappedValue = newValue }
+  }
+
+  public var projectedValue: Binding<Value> {
+    self.binding
+  }
+
+  public subscript<Subject>(
+    dynamicMember keyPath: WritableKeyPath<Value, Subject>
+  ) -> BindingViewState<Subject> {
+    BindingViewState<Subject>(binding: self.binding[dynamicMember: keyPath])
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+extension BindingViewState: Equatable where Value: Equatable {
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.initialValue == rhs.initialValue && lhs.wrappedValue == rhs.wrappedValue
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+extension BindingViewState: Hashable where Value: Hashable {
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(self.initialValue)
+    hasher.combine(self.wrappedValue)
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+extension BindingViewState: CustomReflectable {
+  public var customMirror: Mirror {
+    Mirror(reflecting: self.wrappedValue)
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+extension BindingViewState: CustomDumpRepresentable {
+  public var customDumpValue: Any {
+    self.wrappedValue
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+extension BindingViewState: CustomDebugStringConvertible
+where Value: CustomDebugStringConvertible {
+  public var debugDescription: String {
+    self.wrappedValue.debugDescription
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+@dynamicMemberLookup
+@propertyWrapper
+@preconcurrency @MainActor
+public struct BindingViewStore<State> {
+  let store: Store<State, BindingAction<State>>
+  #if DEBUG
+    let bindableActionType: Any.Type
+    let fileID: StaticString
+    let filePath: StaticString
+    let line: UInt
+    let column: UInt
+  #endif
+
+  init<Action: BindableAction<State>>(
+    store: Store<State, Action>,
+    fileID: StaticString = #fileID,
+    filePath: StaticString = #filePath,
+    line: UInt = #line,
+    column: UInt = #column
+  ) {
+    self.store = store._scope(state: { $0 }, action: { .binding($0) })
+    #if DEBUG
+      self.bindableActionType = type(of: Action.self)
+      self.fileID = fileID
+      self.filePath = filePath
+      self.line = line
+      self.column = column
+    #endif
+  }
+
+  public init(projectedValue: Self) {
+    self = projectedValue
+  }
+
+  public var wrappedValue: State {
+    self.store.withState { $0 }
+  }
+
+  public var projectedValue: Self {
+    get { self }
+    set { self = newValue }
+  }
+
+  public subscript<Value>(dynamicMember keyPath: KeyPath<State, Value>) -> Value {
+    self.wrappedValue[keyPath: keyPath]
+  }
+}
+
+#if DEBUG
+  final class BindableActionViewStoreDebugger<Value: Sendable>: Sendable {
+    enum Context {
+      case bindingState
+      case bindingStore
+      case viewStore
+    }
+
+    let value: Value
+    let bindableActionType: Any.Type
+    let context: Context
+    let isInvalidated: @MainActor @Sendable () -> Bool
+    let fileID: StaticString
+    let filePath: StaticString
+    let line: UInt
+    let column: UInt
+    let wasCalled = LockIsolated(false)
+
+    init(
+      value: Value,
+      bindableActionType: Any.Type,
+      context: Context,
+      isInvalidated: @escaping @MainActor @Sendable () -> Bool,
+      fileID: StaticString,
+      filePath: StaticString,
+      line: UInt,
+      column: UInt
+    ) {
+      self.value = value
+      self.bindableActionType = bindableActionType
+      self.context = context
+      self.isInvalidated = isInvalidated
+      self.fileID = fileID
+      self.filePath = filePath
+      self.line = line
+      self.column = column
+    }
+
+    deinit {
+      guard !self.wasCalled.value
+      else { return }
+
+      Task {
+        @MainActor [
+          context, fileID, filePath, line, column, value, bindableActionType, isInvalidated
+        ] in
+        let tmp = isInvalidated()
+        guard !tmp else { return }
+        var valueDump: String {
+          var valueDump = ""
+          customDump(value, to: &valueDump, maxDepth: 0)
+          return valueDump
+        }
+        reportIssue(
+          """
+          A binding action sent from a store \
+          \(context == .bindingState ? "for binding state defined " : "")at \
+          "\(fileID):\(line)" was not handled.
+
+            Action:
+              \(typeName(bindableActionType)).binding(.set(_, \(valueDump)))
+
+          To fix this, invoke "BindingReducer()" from your feature reducer's "body".
+          """,
+          fileID: fileID,
+          filePath: filePath,
+          line: line,
+          column: column
+        )
+      }
+    }
+  }
+#endif
+
+extension _Effect {
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use 'send(_:animation:)' from a 'run' effect instead:
+
+          return .run { send in
+            await send(.response, animation: .default)
+          }
+      """
+  )
+  public static func send(_ action: Action, animation: Animation? = nil) -> Self {
+    .send(action).animation(animation)
+  }
+}
+
+extension Store {
+  @available(
+    *,
+    deprecated,
+    message:
+      "Use '@ObservableState', instead. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#Using-ObservableState"
+  )
+  public func withState<R>(_ body: (_ state: State) -> R) -> R {
+    #if DEBUG
+      _PerceptionLocals.$skipPerceptionChecking.withValue(true) {
+        body(self.currentState)
+      }
+    #else
+      body(self.currentState)
+    #endif
+  }
+}
+
+extension _Effect {
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use 'send(_:animation:)' from a 'run' effect instead:
+
+          return .run { send in
+            await send(.response, animation: .default)
+          }
+      """
+  )
+  public func animation(_ animation: Animation? = .default) -> Self {
+    self.transaction(Transaction(animation: animation))
+  }
+
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use 'send(_:transaction:)' from a 'run' effect instead:
+
+          return .run { send in
+            await send(.response, transaction: transaction)
+          }
+      """
+  )
+  public func transaction(_ transaction: Transaction) -> Self {
+    switch self.operation {
+    case .none:
+      return .none
+    case .publisher(let publisher):
+      return Self(
+        operation: .publisher(
+          TransactionPublisher(upstream: publisher, transaction: transaction).eraseToAnyPublisher()
+        )
+      )
+    case .run(let name, let priority, let operation):
+      let uncheckedTransaction = UncheckedSendable(transaction)
+      return Self(
+        operation: .run(name: name, priority: priority) { send in
+          await operation(
+            Send { value in
+              withTransaction(uncheckedTransaction.value) {
+                send(value)
+              }
+            }
+          )
+        }
+      )
+    }
+  }
+}
+
+private struct TransactionPublisher<Upstream: Publisher>: Publisher {
+  typealias Output = Upstream.Output
+  typealias Failure = Upstream.Failure
+
+  var upstream: Upstream
+  var transaction: Transaction
+
+  func receive(subscriber: some Combine.Subscriber<Upstream.Output, Upstream.Failure>) {
+    let conduit = Subscriber(downstream: subscriber, transaction: self.transaction)
+    self.upstream.receive(subscriber: conduit)
+  }
+
+  private final class Subscriber<Downstream: Combine.Subscriber>: Combine.Subscriber {
+    typealias Input = Downstream.Input
+    typealias Failure = Downstream.Failure
+
+    let downstream: Downstream
+    let transaction: Transaction
+
+    init(downstream: Downstream, transaction: Transaction) {
+      self.downstream = downstream
+      self.transaction = transaction
+    }
+
+    func receive(subscription: any Subscription) {
+      self.downstream.receive(subscription: subscription)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+      withTransaction(self.transaction) {
+        self.downstream.receive(input)
+      }
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+      self.downstream.receive(completion: completion)
+    }
+  }
+}
+
+extension _Effect {
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use 'clock.sleep' and 'cancellable(id:cancelInFlight:)' instead:
+
+          return .run { send in
+            try await clock.sleep(for: .seconds(0.3)
+            // ...
+          }
+          .cancellable(id: CancelID.debounce, cancelInFlight: true)
+      """
+  )
+  public func debounce<S: Scheduler>(
+    id: some Hashable & Sendable,
+    for dueTime: S.SchedulerTimeType.Stride,
+    scheduler: S,
+    options: S.SchedulerOptions? = nil
+  ) -> Self {
+    switch self.operation {
+    case .none:
+      return .none
+    case .publisher, .run:
+      return Self(
+        operation: .publisher(
+          Just(())
+            .delay(for: dueTime, scheduler: scheduler, options: options)
+            .flatMap { _EffectPublisher(self).receive(on: scheduler) }
+            .eraseToAnyPublisher()
+        )
+      )
+      .cancellable(id: id, cancelInFlight: true)
+    }
+  }
+}
+
+extension _Effect where Action: Sendable {
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use 'clock.sleep', 'cancellable(id:cancelInFlight)' and some last-ran state, instead:
+
+          return .run { [lastRan = state.lastRan] store in
+            try await clock.sleep(until: (lastRan ?? clock.now).advanced(by: .seconds(1)))
+            await store.send(.throttleRan)  // Update 'state.lastRan'
+            // ...
+          }
+          .cancellable(id: CancelID.throttle, cancelInFlight: true)
+      """
+  )
+  public func throttle<S: Scheduler & Sendable>(
+    id: some Hashable & Sendable,
+    for interval: S.SchedulerTimeType.Stride,
+    scheduler: S,
+    latest: Bool
+  ) -> Self
+  where S.SchedulerTimeType.Stride: Sendable {
+    switch self.operation {
+    case .none:
+      return .none
+
+    case .run:
+      return .publisher { _EffectPublisher(self) }
+        .throttle(id: id, for: interval, scheduler: scheduler, latest: latest)
+
+    case .publisher(let publisher):
+      return .publisher {
+        publisher
+          .receive(on: scheduler)
+          .flatMap { value -> AnyPublisher<Action, Never> in
+            throttleState.withValue {
+              guard let throttleTime = $0.times[id] as! S.SchedulerTimeType? else {
+                $0.times[id] = scheduler.now
+                $0.values[id] = nil
+                return Just(value).eraseToAnyPublisher()
+              }
+
+              let value = latest ? value : ($0.values[id] as! Action? ?? value)
+              $0.values[id] = value
+
+              guard throttleTime.distance(to: scheduler.now) < interval else {
+                $0.times[id] = scheduler.now
+                $0.values[id] = nil
+                return Just(value).eraseToAnyPublisher()
+              }
+
+              return Just(value)
+                .delay(
+                  for: scheduler.now.distance(to: throttleTime.advanced(by: interval)),
+                  scheduler: scheduler
+                )
+                .handleEvents(
+                  receiveOutput: { _ in
+                    throttleState.withValue {
+                      $0.times[id] = scheduler.now
+                      $0.values[id] = nil
+                    }
+                  }
+                )
+                .eraseToAnyPublisher()
+            }
+          }
+      }
+      .cancellable(id: id, cancelInFlight: true)
+    }
+  }
+}
+
+private let throttleState = LockIsolated<(times: [AnyHashable: Any], values: [AnyHashable: Any])>(
+  (times: [:], values: [:])
+)
+
+extension Scope {
+  @available(
+    *,
+    deprecated,
+    message: """
+      Use a '@Reducer enum' or 'ifCaseLet(_:action:)' on a base reducer, instead.
+      """
+  )
+  @inlinable
+  public init<ChildState, ChildAction>(
+    state toChildState: CaseKeyPath<ParentState, ChildState>,
+    action toChildAction: CaseKeyPath<ParentAction, ChildAction>,
+    @ReducerBuilder<ChildState, ChildAction> child: () -> Child,
+    fileID: StaticString = #fileID,
+    filePath: StaticString = #filePath,
+    line: UInt = #line,
+    column: UInt = #column
+  ) where ChildState == Child.State, ChildAction == Child.Action {
+    self.init(
+      toChildState: .casePath(
+        AnyCasePath(toChildState),
+        fileID: fileID,
+        filePath: filePath,
+        line: line,
+        column: column
+      ),
+      toChildAction: AnyCasePath(toChildAction),
+      child: child()
+    )
+  }
+}
+
 // NB: Deprecated with 1.24.0:
 
 @available(
@@ -551,7 +1051,9 @@ private final class _IfLetCore<Base: Core<Wrapped?, Action>, Wrapped, Action>: C
     self.base = base
   }
   var state: Base.State { base.state }
-  func send(_ action: Action) -> Task<Void, Never>? { base.send(action) }
+  func send(_ action: Action, origin: Origin) -> Task<Void, Never>? {
+    base.send(action, origin: origin)
+  }
   var canStoreCacheChildren: Bool { base.canStoreCacheChildren }
   var didSet: CurrentValueRelay<Void> { base.didSet }
   var isInvalid: Bool { state == nil || base.isInvalid }
@@ -1500,8 +2002,8 @@ final class PresentationCore<
   var state: Base.State {
     base.state
   }
-  func send(_ action: Base.Action) -> Task<Void, Never>? {
-    base.send(action)
+  func send(_ action: Base.Action, origin: Origin) -> Task<Void, Never>? {
+    base.send(action, origin: origin)
   }
   var canStoreCacheChildren: Bool { base.canStoreCacheChildren }
   var didSet: CurrentValueRelay<Void> { base.didSet }
@@ -1968,8 +2470,8 @@ private final class NavigationLinkCore<
   var state: Base.State {
     base.state
   }
-  func send(_ action: Base.Action) -> Task<Void, Never>? {
-    base.send(action)
+  func send(_ action: Base.Action, origin: Origin) -> Task<Void, Never>? {
+    base.send(action, origin: origin)
   }
   var canStoreCacheChildren: Bool { base.canStoreCacheChildren }
   var didSet: CurrentValueRelay<Void> { base.didSet }
@@ -2009,7 +2511,7 @@ extension Store {
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 @propertyWrapper
 public struct BindingState<Value> {
@@ -2109,7 +2611,7 @@ extension BindingState: Sendable where Value: Sendable {}
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 extension BindableAction {
   public static func set<Value: Equatable & Sendable>(
@@ -2124,7 +2626,7 @@ extension BindableAction {
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 extension BindingAction {
   public static func set<Value: Equatable & Sendable>(
@@ -2156,7 +2658,7 @@ extension BindingAction {
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 extension BindingAction.AllCasePaths {
   public subscript<Value: Equatable & Sendable>(
@@ -2187,7 +2689,7 @@ extension BindingReducer {
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 extension BindingViewStore {
   public subscript<Value: Equatable & Sendable>(
@@ -2230,7 +2732,7 @@ extension BindingViewStore {
   *,
   deprecated,
   message:
-    "Deriving bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
 )
 extension ViewStore where ViewAction: BindableAction, ViewAction.State == ViewState {
   public subscript<Value: Equatable & Sendable>(
@@ -2896,6 +3398,18 @@ extension TestStore {
     )
   }
 
+  @available(*, deprecated)
+  func _bindings<ViewAction: BindableAction>(
+    action toViewAction: AnyCasePath<Action, ViewAction>
+  ) -> BindingViewStore<State> where State == ViewAction.State {
+    BindingViewStore(
+      store: Store(initialState: self.state) {
+        BindingReducer(action: toViewAction.extract(from:))
+      }
+      ._scope(state: { $0 }, action: toViewAction.embed)
+    )
+  }
+
   @available(
     *,
     deprecated,
@@ -2906,6 +3420,19 @@ extension TestStore {
     action toViewAction: AnyCasePath<Action, ViewAction>
   ) -> BindingViewStore<State> where State == ViewAction.State {
     self._bindings(action: toViewAction)
+  }
+}
+
+@available(
+  *,
+  deprecated,
+  message:
+    "Derive bindings directly from stores using '@ObservableState'. See the following migration guide for more information: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.7#BindingState"
+)
+@available(iOS 16, macOS 13, tvOS 16, watchOS 9, *)
+extension TestStore where Action: BindableAction, State == Action.State {
+  public var bindings: BindingViewStore<State> {
+    self._bindings(action: AnyCasePath())
   }
 }
 
