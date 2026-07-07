@@ -7,21 +7,28 @@ deprecates a number of older APIs in preparation for Composable Architecture 2.0
 
 Version 1.25 includes both new features and a significant batch of deprecations that pave the way
 for Composable Architecture 2.0. Many of the deprecations are "trait" deprecations that only emit
-warnings when the `ComposableArchitecture2Deprecations` package trait is enabled. You can enable it
-in your `Package.swift`:
+warnings when package traits are enabled. You can enable them in your `Package.swift`:
 
 ```swift
 .package(
   url: "https://github.com/pointfreeco/swift-composable-architecture",
   from: "1.25.0",
-  traits: ["ComposableArchitecture2Deprecations"]
+  traits: [
+    "ComposableArchitecture2Deprecations",
+    "ComposableArchitecture2DeprecationOverloads"
+  ]
 )
 ```
 
 …or in your project settings, starting from Xcode 26.4.
 
-This allows you to incrementally adopt the changes at your own pace. Hard deprecations, on the other
-hand, will always emit warnings regardless of the trait.
+  * `ComposableArchitecture2Deprecations` is meant to be left enabled, to catch new deprecations in
+    new versions of Composable Architecture 1.0.
+  * `ComposableArchitecture2DeprecationOverloads` is meant to be enabled temporarily during
+    migration, as they introduce overloads that can regress compile times in your applications.
+
+These traits allow you to incrementally adopt the changes at your own pace. Hard deprecations, on
+the other hand, will always emit warnings regardless of the trait.
 
 ## New features
 
@@ -32,9 +39,6 @@ directly to a specific case of a destination enum, you now scope to the entire d
 chain into the individual case:
 
 ```diff
--.alert($store.scope(state: \.destination?.alert, action: \.destination.alert))
-+.alert($store.scope(state: \.$destination, action: \.destination).alert)
-
 -.sheet(item: $store.scope(state: \.destination?.edit, action: \.destination.edit)) {
 +.sheet(item: $store.scope(state: \.$destination, action: \.destination).edit) {
 ```
@@ -54,6 +58,28 @@ bindings to `Bool` bindings:
 +  isPresented: Binding($store.scope(state: \.$destination, action: \.destination).help)
 +) {
 ```
+
+Another important difference is that holding non-feature state in a destination enum with an
+associated action (such as the action of an `AlertState<Action>`) requires an explicit `Action` enum
+definition:
+
+```diff
+ @Reducer enum Destination {
+   case alert(AlertState<Alert>)
+   case settings(Settings)
+
++  @CasePathable enum Action {
++    case alert(Alert)
++    case settings(Settings.Action)
++  }
+
+   enum Alert {
+     case .deleteTapped
+   }
+ }
+```
+
+ComposableArchitecture 2.0 will have newer tools for handling prompts.
 
 ### Streamlined `onChange` operator
 
@@ -127,16 +153,8 @@ store _via_ `store.send(_:)` or `Effect.send`.
 The following APIs are deprecated only when the `ComposableArchitecture2Deprecations` package trait
 is enabled, allowing you to prepare for 2.0 on your own timeline.
 
-### `Effect` → `EffectOf`
-
-The `Effect<Action>` type should be replaced with `EffectOf<Feature>`, where `Feature` is your
-reducer type. Similarly, `Send<Action>` should be replaced with `SendOf<Feature>`. In Composable
-Architecture 2.0, `Effect` will change shape, so using the type alias now will ease the transition:
-
-```diff
--func sharedHelper(state: inout State) -> Effect<Action> {
-+func sharedHelper(state: inout State) -> EffectOf<Self> {
-```
+> 1.25.0 temporarily deprecated the `Effect` type for `EffectOf`. This change is no longer
+> necessary in the Composable 2.0 migration story.
 
 ### `Effect.concatenate`, `Effect.map`
 

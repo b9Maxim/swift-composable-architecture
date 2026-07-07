@@ -21,9 +21,18 @@ let package = Package(
     .trait(
       name: "ComposableArchitecture2Deprecations",
       description: """
-        Prepare for the next major release by enabling some of the more viral deprecations.
+        Prepare for the next major release by enabling some of the more viral deprecations. Enable \
+        this trait to remain ready for Composable Architecture 2.0.
         """
-    )
+    ),
+    .trait(
+      name: "ComposableArchitecture2DeprecationOverloads",
+      description: """
+        Prepare for the next major release by enabling some of the more viral deprecations. These \
+        deprecations rely on overloads that can tax the compiler and prevent existing applications \
+        from compiling. Temporarily enable this trait to perform these specific migrations.
+        """
+    ),
   ],
   dependencies: [
     .package(url: "https://github.com/apple/swift-collections", from: "1.1.0"),
@@ -35,7 +44,7 @@ let package = Package(
     .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.4.0"),
     .package(url: "https://github.com/pointfreeco/swift-identified-collections", from: "1.1.0"),
     .package(url: "https://github.com/pointfreeco/swift-macro-testing", from: "0.2.0"),
-    .package(url: "https://github.com/pointfreeco/swift-navigation", from: "2.3.2"),
+    .package(url: "https://github.com/pointfreeco/swift-navigation", from: "2.7.0"),
     .package(url: "https://github.com/pointfreeco/swift-perception", "1.3.4"..<"3.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-sharing", "1.0.4"..<"3.0.0"),
     .package(url: "https://github.com/pointfreeco/xctest-dynamic-overlay", from: "1.3.0"),
