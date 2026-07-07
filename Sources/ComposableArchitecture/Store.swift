@@ -94,11 +94,7 @@ import SwiftUI
 /// package when targeting iOS <17) by applying the ``ObservableState()`` macro to your feature's
 /// state.
 @dynamicMemberLookup
-#if swift(<5.10)
-  @MainActor(unsafe)
-#else
-  @preconcurrency@MainActor
-#endif
+@preconcurrency @MainActor
 public final class Store<State, Action>: _Store {
   var children: [ScopeID<State, Action>: AnyObject] = [:]
   private weak var parent: (any _Store)?
@@ -151,7 +147,7 @@ public final class Store<State, Action>: _Store {
 
   deinit {
     guard Thread.isMainThread else { return }
-    MainActor._assumeIsolated {
+    MainActor.assumeIsolated {
       Logger.shared.log("\(storeTypeName(of: self)).deinit")
     }
   }
@@ -287,19 +283,6 @@ public final class Store<State, Action>: _Store {
       return child
     }
     return child
-  }
-
-  @available(
-    *,
-    deprecated,
-    message:
-      "Pass 'state' a key path to child state and 'action' a case key path to child action, instead. For more information see the following migration guide: https://swiftpackageindex.com/pointfreeco/swift-composable-architecture/main/documentation/composablearchitecture/migratingto1.5#Store-scoping-with-key-paths"
-  )
-  public func scope<ChildState, ChildAction>(
-    state toChildState: @escaping (_ state: State) -> ChildState,
-    action fromChildAction: @escaping (_ childAction: ChildAction) -> Action
-  ) -> Store<ChildState, ChildAction> {
-    _scope(state: toChildState, action: fromChildAction)
   }
 
   func _scope<ChildState, ChildAction>(

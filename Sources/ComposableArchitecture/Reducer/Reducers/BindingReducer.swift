@@ -9,7 +9,7 @@ import SwiftUI
 /// @Reducer
 /// struct Feature {
 ///   struct State {
-///     @BindingState var isOn = false
+///     var isOn = false
 ///     // More properties...
 ///   }
 ///   enum Action: BindableAction {
@@ -56,11 +56,6 @@ where State == ViewAction.State {
   @inlinable
   public init(action toViewAction: CaseKeyPath<Action, ViewAction>) where Action: CasePathable {
     self.init(internal: { $0[case: toViewAction] })
-  }
-
-  @inlinable
-  public init(action toViewAction: @escaping (_ action: Action) -> ViewAction?) {
-    self.init(internal: toViewAction)
   }
 
   @usableFromInline
